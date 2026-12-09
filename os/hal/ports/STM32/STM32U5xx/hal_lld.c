@@ -101,12 +101,33 @@ const halclkcfg_t hal_clkcfg_reset = {
   }
 };
 
+/*
+ * EPOD booster. It is required when SYSCLK is above 55MHz and it is clocked
+ * from the PLL1 input through the PLL1MBOOST prescaler, the booster clock
+ * must be in the 4...16MHz range.
+ */
+#if (STM32_PLL1VCO_ENABLED == TRUE) && (STM32_SYSCLK_FREQ > 55000000U)
+  #define STM32_PWR_VOSR_BOOST_BITS     PWR_VOSR_BOOSTEN
+  #if STM32_PLL1IN_FREQ < 4000000U
+    #error "PLL1 input clock too low for the EPOD booster"
+  #elif STM32_PLL1IN_FREQ <= 16000000U
+    #define STM32_PLL1MBOOST_BITS       (0U << RCC_PLL1CFGR_PLL1MBOOST_Pos)
+  #elif STM32_PLL1IN_FREQ <= 32000000U
+    #define STM32_PLL1MBOOST_BITS       (1U << RCC_PLL1CFGR_PLL1MBOOST_Pos)
+  #else
+    #define STM32_PLL1MBOOST_BITS       (2U << RCC_PLL1CFGR_PLL1MBOOST_Pos)
+  #endif
+#else
+  #define STM32_PWR_VOSR_BOOST_BITS     0U
+  #define STM32_PLL1MBOOST_BITS         0U
+#endif
+
 /**
  * @brief   Default clock configuration.
  * @note    This is the configuration defined in mcuconf.h.
  */
 const halclkcfg_t hal_clkcfg_default = {
-  .pwr_vosr             = STM32_CFG_PWR_VOSR,
+  .pwr_vosr             = STM32_CFG_PWR_VOSR   | STM32_PWR_VOSR_BOOST_BITS,
   .rcc_cr               = STM32_CR_HSI16_BITS  | STM32_CR_HSI48_BITS |
                           STM32_CR_SHSI_BITS   | STM32_CR_HSE_BITS   |
                           STM32_CR_MSIS_BITS   | STM32_CR_MSIK_BITS  |
@@ -153,6 +174,7 @@ const halclkcfg_t hal_clkcfg_default = {
   .plls = {
     [0] = {
       .cfgr             = STM32_PLL1IN_BITS    | STM32_PLL1REF_BITS  |
+                          STM32_PLL1MBOOST_BITS |
 #if STM32_PLL1P_ENABLED == TRUE
                           RCC_PLL1CFGR_PLL1PEN |
 #endif
@@ -380,7 +402,8 @@ static bool hal_lld_clock_configure(const halclkcfg_t *ccp) {
   halRegWrite32X(&FLASH->ACR, STM32_FLASH_ACR_RESET, true);
 
   /* Voltage scaling must be ready before high-frequency clocks are used.*/
-  halRegWrite32X(&PWR->VOSR, ccp->pwr_vosr, true);
+  /* The EPOD booster is enabled later, after its prescaler is programmed.*/
+  halRegWrite32X(&PWR->VOSR, ccp->pwr_vosr & ~PWR_VOSR_BOOSTEN, false);
   if (halRegWaitAllSet32X(&PWR->VOSR,
                           PWR_VOSR_VOSRDY,
                           STM32_REGULATORS_TRANSITION_TIME,
@@ -441,6 +464,18 @@ static bool hal_lld_clock_configure(const halclkcfg_t *ccp) {
   hal_lld_pll_setup(0U, &ccp->plls[0]);
   hal_lld_pll_setup(1U, &ccp->plls[1]);
   hal_lld_pll_setup(2U, &ccp->plls[2]);
+
+  /* EPOD booster activation, PLL1 source and PLL1MBOOST are set at this
+     point.*/
+  if ((ccp->pwr_vosr & PWR_VOSR_BOOSTEN) != 0U) {
+    halRegWrite32X(&PWR->VOSR, ccp->pwr_vosr, false);
+    if (halRegWaitAllSet32X(&PWR->VOSR,
+                            PWR_VOSR_BOOSTRDY,
+                            STM32_REGULATORS_TRANSITION_TIME,
+                            NULL)) {
+      return true;
+    }
+  }
 
   cr = ccp->rcc_cr | RCC_CR_MSISON;
   halRegWrite32X(&RCC->CR, cr, true);
