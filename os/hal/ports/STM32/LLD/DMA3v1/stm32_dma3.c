@@ -39,7 +39,7 @@
 /* Driver local definitions.                                                 */
 /*===========================================================================*/
 
-#if defined(GPDMA1_Channel0)
+#if defined(GPDMA1_Channel0) && defined(GPDMA2_Channel0)
 /* DMA3 is named GPDMA in this device.*/
 #define STM32_DMA31_CH0                 GPDMA1_Channel0
 #define STM32_DMA31_CH1                 GPDMA1_Channel1
@@ -57,6 +57,51 @@
 #define STM32_DMA32_CH5                 GPDMA2_Channel5
 #define STM32_DMA32_CH6                 GPDMA2_Channel6
 #define STM32_DMA32_CH7                 GPDMA2_Channel7
+
+#elif defined(GPDMA1_Channel0) && defined(GPDMA1_Channel8)
+/* DMA3 is named GPDMA in this device, all channels are on GPDMA1.*/
+#define STM32_DMA3_SHARED_GPDMA1        TRUE
+#define STM32_DMA31_CH0                 GPDMA1_Channel0
+#define STM32_DMA31_CH1                 GPDMA1_Channel1
+#define STM32_DMA31_CH2                 GPDMA1_Channel2
+#define STM32_DMA31_CH3                 GPDMA1_Channel3
+#define STM32_DMA31_CH4                 GPDMA1_Channel4
+#define STM32_DMA31_CH5                 GPDMA1_Channel5
+#define STM32_DMA31_CH6                 GPDMA1_Channel6
+#define STM32_DMA31_CH7                 GPDMA1_Channel7
+#define STM32_DMA32_CH0                 GPDMA1_Channel8
+#define STM32_DMA32_CH1                 GPDMA1_Channel9
+#define STM32_DMA32_CH2                 GPDMA1_Channel10
+#define STM32_DMA32_CH3                 GPDMA1_Channel11
+#define STM32_DMA32_CH4                 GPDMA1_Channel12
+#define STM32_DMA32_CH5                 GPDMA1_Channel13
+#define STM32_DMA32_CH6                 GPDMA1_Channel14
+#define STM32_DMA32_CH7                 GPDMA1_Channel15
+
+#elif defined(LPDMA1_CH0)
+/* DMA3 is named LPDMA in this device.*/
+#define STM32_DMA31_CH0                 LPDMA1_CH0
+#define STM32_DMA31_CH1                 LPDMA1_CH1
+#define STM32_DMA31_CH2                 LPDMA1_CH2
+#define STM32_DMA31_CH3                 LPDMA1_CH3
+#if STM32_DMA31_NUM_CHANNELS > 4
+#define STM32_DMA31_CH4                 LPDMA1_CH4
+#define STM32_DMA31_CH5                 LPDMA1_CH5
+#define STM32_DMA31_CH6                 LPDMA1_CH6
+#define STM32_DMA31_CH7                 LPDMA1_CH7
+#endif
+#if STM32_DMA32_NUM_CHANNELS > 0
+#define STM32_DMA32_CH0                 LPDMA2_CH0
+#define STM32_DMA32_CH1                 LPDMA2_CH1
+#define STM32_DMA32_CH2                 LPDMA2_CH2
+#define STM32_DMA32_CH3                 LPDMA2_CH3
+#endif
+#if STM32_DMA32_NUM_CHANNELS > 4
+#define STM32_DMA32_CH4                 LPDMA2_CH4
+#define STM32_DMA32_CH5                 LPDMA2_CH5
+#define STM32_DMA32_CH6                 LPDMA2_CH6
+#define STM32_DMA32_CH7                 LPDMA2_CH7
+#endif
 
 #else
 #error "DMA3 definitions not found or not recognized"
@@ -503,8 +548,10 @@ const stm32_dma3_channel_t *dma3ChannelAllocI(uint32_t cmask,
       chp->CBR1  = 0U;
       chp->CSAR  = 0U;
       chp->CDAR  = 0U;
+#if STM32_DMA3_HAS_2D_REGISTERS == TRUE
       chp->CTR3  = 0U;
       chp->CBR2  = 0U;
+#endif
       chp->CLLR  = 0U;
 
       return dmachp;
@@ -576,13 +623,24 @@ void dma3ChannelFreeI(const stm32_dma3_channel_t *dmachp) {
   dma3.channels[selfindex].param = NULL;
 
   /* Shutting down clocks that are no more required, if any.*/
-  if ((dma3.allocated_mask & STM32_DMA31_MASK_ANY) == 0U) {
+#if defined(STM32_DMA3_SHARED_GPDMA1)
+  /* Both channel groups are clocked by GPDMA1.*/
+  if (dma3.allocated_mask == 0U) {
+    rccDisableDMA31();
+  }
+#else
+  /* Only the controller of the freed channel, the other controller could
+     have never been enabled.*/
+  if (((STM32_DMA31_MASK_ANY & (1U << selfindex)) != 0U) &&
+      ((dma3.allocated_mask & STM32_DMA31_MASK_ANY) == 0U)) {
     rccDisableDMA31();
   }
 #if STM32_DMA32_NUM_CHANNELS > 0
-  if ((dma3.allocated_mask & STM32_DMA32_MASK_ANY) == 0U) {
+  if (((STM32_DMA32_MASK_ANY & (1U << selfindex)) != 0U) &&
+      ((dma3.allocated_mask & STM32_DMA32_MASK_ANY) == 0U)) {
     rccDisableDMA32();
   }
+#endif
 #endif
 }
 
@@ -645,7 +703,7 @@ void dma3ServeInterrupt(const stm32_dma3_channel_t *dmachp) {
   uint32_t csr;
   uint32_t selfindex = (uint32_t)(dmachp - __stm32_dma3_channels);
 
-  csr = dmachp->channel->CSR ;
+  csr = dmachp->channel->CSR;
   dmachp->channel->CFCR = csr;
   if ((csr & dmachp->channel->CCR & STM32_DMA3_CSR_ALL_FLAGS) != 0U) {
     if (dma3.channels[selfindex].func) {

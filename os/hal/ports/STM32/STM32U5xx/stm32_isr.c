@@ -15,10 +15,10 @@
 */
 
 /**
- * @file    STM32H5xx/stm32_isr.c
- * @brief   STM32H5xx ISR handler code.
+ * @file    STM32U5xx/stm32_isr.c
+ * @brief   STM32U5xx ISR handler code.
  *
- * @addtogroup STM32H5xx_ISR
+ * @addtogroup STM32U5xx_ISR
  * @{
  */
 
@@ -51,6 +51,8 @@
 /* Driver interrupt handlers.                                                */
 /*===========================================================================*/
 
+#include "stm32_dac1.inc"
+
 #include "stm32_exti0.inc"
 #include "stm32_exti1.inc"
 #include "stm32_exti2.inc"
@@ -68,19 +70,24 @@
 #include "stm32_exti14.inc"
 #include "stm32_exti15.inc"
 
-#include "stm32_usart1.inc"
-#include "stm32_usart2.inc"
-#include "stm32_usart3.inc"
-#include "stm32_uart4.inc"
-#include "stm32_uart5.inc"
-#include "stm32_usart6.inc"
-#include "stm32_uart7.inc"
-#include "stm32_uart8.inc"
-#include "stm32_uart9.inc"
-#include "stm32_usart10.inc"
-//#include "stm32_usart11.inc"
-//#include "stm32_uart12.inc"
-#include "stm32_lpuart1.inc"
+#include "stm32_fdcan1.inc"
+
+#include "stm32_i2c1.inc"
+#include "stm32_i2c2.inc"
+#include "stm32_i2c3.inc"
+#include "stm32_i2c4.inc"
+#include "stm32_i2c5.inc"
+#include "stm32_i2c6.inc"
+
+#include "stm32_spi1.inc"
+#include "stm32_spi2.inc"
+#include "stm32_spi3.inc"
+
+#include "stm32_sdmmc1.inc"
+#include "stm32_sdmmc2.inc"
+
+#include "stm32_octospi1.inc"
+#include "stm32_octospi2.inc"
 
 #include "stm32_tim1.inc"
 #include "stm32_tim2.inc"
@@ -90,12 +97,21 @@
 #include "stm32_tim6.inc"
 #include "stm32_tim7.inc"
 #include "stm32_tim8.inc"
-#include "stm32_tim12.inc"
-#include "stm32_tim13.inc"
-#include "stm32_tim14.inc"
 #include "stm32_tim15.inc"
 #include "stm32_tim16.inc"
 #include "stm32_tim17.inc"
+
+#include "stm32_usart1.inc"
+#include "stm32_usart2.inc"
+#include "stm32_usart3.inc"
+#include "stm32_uart4.inc"
+#include "stm32_uart5.inc"
+#include "stm32_usart6.inc"
+#include "stm32_lpuart1.inc"
+
+#if STM32_HAS_USB1
+#include "stm32_usb1.inc"
+#endif
 
 /*===========================================================================*/
 /* Driver exported functions.                                                */
@@ -107,6 +123,8 @@
  * @notapi
  */
 void irqInit(void) {
+
+  dac1_irq_init();
 
   exti0_irq_init();
   exti1_irq_init();
@@ -125,6 +143,25 @@ void irqInit(void) {
   exti14_irq_init();
   exti15_irq_init();
 
+  fdcan1_irq_init();
+
+  i2c1_irq_init();
+  i2c2_irq_init();
+  i2c3_irq_init();
+  i2c4_irq_init();
+  i2c5_irq_init();
+  i2c6_irq_init();
+
+  spi1_irq_init();
+  spi2_irq_init();
+  spi3_irq_init();
+
+  sdmmc1_irq_init();
+  sdmmc2_irq_init();
+
+  octospi1_irq_init();
+  octospi2_irq_init();
+
   tim1_irq_init();
   tim2_irq_init();
   tim3_irq_init();
@@ -133,9 +170,6 @@ void irqInit(void) {
   tim6_irq_init();
   tim7_irq_init();
   tim8_irq_init();
-  tim12_irq_init();
-  tim13_irq_init();
-  tim14_irq_init();
   tim15_irq_init();
   tim16_irq_init();
   tim17_irq_init();
@@ -146,11 +180,11 @@ void irqInit(void) {
   uart4_irq_init();
   uart5_irq_init();
   usart6_irq_init();
-  uart7_irq_init();
-  uart8_irq_init();
-  uart9_irq_init();
-  usart10_irq_init();
   lpuart1_irq_init();
+
+#if STM32_HAS_USB1
+  usb1_irq_init();
+#endif
 }
 
 /**
@@ -159,6 +193,8 @@ void irqInit(void) {
  * @notapi
  */
 void irqDeinit(void) {
+
+  dac1_irq_deinit();
 
   exti0_irq_deinit();
   exti1_irq_deinit();
@@ -177,6 +213,25 @@ void irqDeinit(void) {
   exti14_irq_deinit();
   exti15_irq_deinit();
 
+  fdcan1_irq_deinit();
+
+  i2c1_irq_deinit();
+  i2c2_irq_deinit();
+  i2c3_irq_deinit();
+  i2c4_irq_deinit();
+  i2c5_irq_deinit();
+  i2c6_irq_deinit();
+
+  spi1_irq_deinit();
+  spi2_irq_deinit();
+  spi3_irq_deinit();
+
+  sdmmc1_irq_deinit();
+  sdmmc2_irq_deinit();
+
+  octospi1_irq_deinit();
+  octospi2_irq_deinit();
+
   tim1_irq_deinit();
   tim2_irq_deinit();
   tim3_irq_deinit();
@@ -185,9 +240,6 @@ void irqDeinit(void) {
   tim6_irq_deinit();
   tim7_irq_deinit();
   tim8_irq_deinit();
-  tim12_irq_deinit();
-  tim13_irq_deinit();
-  tim14_irq_deinit();
   tim15_irq_deinit();
   tim16_irq_deinit();
   tim17_irq_deinit();
@@ -198,11 +250,11 @@ void irqDeinit(void) {
   uart4_irq_deinit();
   uart5_irq_deinit();
   usart6_irq_deinit();
-  uart7_irq_deinit();
-  uart8_irq_deinit();
-  uart9_irq_deinit();
-  usart10_irq_deinit();
   lpuart1_irq_deinit();
+
+#if STM32_HAS_USB1
+  usb1_irq_deinit();
+#endif
 }
 
 /** @} */
